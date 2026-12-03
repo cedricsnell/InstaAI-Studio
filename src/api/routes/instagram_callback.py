@@ -142,17 +142,25 @@ def _redirect_or_page(
     error_msg: Optional[str] = None,
 ):
     """
-    Redirect to the mobile deep link so WebBrowser.openAuthSessionAsync resolves.
-    Falls back to an HTML page (e.g., when opened in a plain browser on web).
+    Redirect after OAuth:
+    - If FRONTEND_URL is set, redirect to {FRONTEND_URL}/instagram-callback (web popup flow).
+    - Otherwise redirect to the mobile deep link (Expo WebBrowser flow).
     """
     params: dict = {"success": "true" if success else "false"}
     if username:
         params["username"] = username
     if error_msg:
-        params["error"] = error_msg[:200]  # cap length for URL safety
+        params["error"] = error_msg[:200]
 
+    frontend_url = os.getenv("FRONTEND_URL", "").rstrip("/")
+    if frontend_url:
+        return RedirectResponse(
+            url=f"{frontend_url}/instagram-callback?{urlencode(params)}",
+            status_code=302,
+        )
+
+    # Mobile fallback — Expo's WebBrowser intercepts this and returns {type: 'success'}
     deep_link = f"{_MOBILE_CALLBACK}?{urlencode(params)}"
-    # 302 redirect — Expo's WebBrowser intercepts this and returns {type: 'success'}
     return RedirectResponse(url=deep_link, status_code=302)
 
 
